@@ -59,13 +59,4 @@ const Notification = sequelize.define(
   }
 );
 
-Notification.associate = (models) => {
-  Notification.belongsTo(models.StudentProfile, {
-    foreignKey: 'student_id',
-    as: 'student',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-};
-
 export default Notification;

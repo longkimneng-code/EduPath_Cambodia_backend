@@ -22,6 +22,10 @@ export class ApiError extends Error {
     return new ApiError(404, message);
   }
 
+  static conflict(message = 'Conflict') {
+    return new ApiError(409, message);
+  }
+
   static serviceUnavailable(message = 'Service unavailable', details = null) {
     return new ApiError(503, message, details);
   }

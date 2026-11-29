@@ -1,6 +1,7 @@
 import express from 'express'
 import {
     Login,
+    GoogleLogin,
     Register,
     RefreshToken,
     Logout,
@@ -175,6 +176,106 @@ router.post('/register', authLimiter, Register)
  *         description: Internal server error
  */
 router.post('/login', authLimiter, Login)
+
+/**
+ * @swagger
+ * /api/auth/google:
+ *   post:
+ *     summary: Authenticate or register using a Google ID token
+ *     description: Verifies a Google OAuth ID token using Google OAuth2Client, safely links or creates a verified student account, issues a JWT access token, and sets the HTTP-only refreshToken cookie.
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - credential
+ *             properties:
+ *               credential:
+ *                 type: string
+ *                 description: Google ID token obtained from Google Sign-In / OAuth
+ *                 example: eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...
+ *     responses:
+ *       200:
+ *         description: Login successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Login successful
+ *                 accessToken:
+ *                   type: string
+ *                   example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                       example: 1
+ *                     name:
+ *                       type: string
+ *                       example: Sok Daro
+ *                     email:
+ *                       type: string
+ *                       example: daro@gmail.com
+ *                     phone:
+ *                       type: string
+ *                       nullable: true
+ *                       example: null
+ *                     role:
+ *                       type: string
+ *                       example: student
+ *                     profile_image:
+ *                       type: string
+ *                       nullable: true
+ *                       example: "https://lh3.googleusercontent.com/..."
+ *                     created_at:
+ *                       type: string
+ *                       example: "2026-11-29T05:00:00.000Z"
+ *                     updated_at:
+ *                       type: string
+ *                       example: "2026-11-29T05:00:00.000Z"
+ *       400:
+ *         description: Google credential is required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Google credential is required
+ *       401:
+ *         description: Invalid or expired Google token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Invalid Google token
+ *       403:
+ *         description: Google email or existing account email is not verified
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Google account email is not verified
+ *       409:
+ *         description: Email is already linked to another Google account
+ *       500:
+ *         description: Internal server error
+ */
+router.post('/google', authLimiter, GoogleLogin)
 
 
 /**

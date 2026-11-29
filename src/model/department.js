@@ -45,21 +45,4 @@ const Department = sequelize.define(
   }
 );
 
-Department.associate = (models) => {
-  Department.belongsTo(models.University, {
-    foreignKey: 'university_id',
-    as: 'university',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-  if (models.Major) {
-    Department.hasMany(models.Major, {
-      foreignKey: 'department_id',
-      as: 'majors',
-      onDelete: 'CASCADE',
-      onUpdate: 'CASCADE',
-    });
-  }
-};
-
 export default Department;

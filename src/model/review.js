@@ -69,19 +69,4 @@ const Review = sequelize.define(
   }
 );
 
-Review.associate = (models) => {
-  Review.belongsTo(models.StudentProfile, {
-    foreignKey: 'student_id',
-    as: 'student',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-  Review.belongsTo(models.University, {
-    foreignKey: 'university_id',
-    as: 'university',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-};
-
 export default Review;
