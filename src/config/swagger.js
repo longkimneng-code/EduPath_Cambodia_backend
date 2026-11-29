@@ -10,6 +10,13 @@ const userRouteFile = path.resolve(__dirname, "../Route/userRoutes.js")
 const studentRouteFile = path.resolve(__dirname, "../Route/studentRoutes.js")
 const discoveryRoutes = path.resolve(__dirname,"../Route/discoveryRoutes.js")
 const aiRouteFile = path.resolve(__dirname, "../Route/aiRoutes.js")
+const scholarshipRouteFile = path.resolve(__dirname, "../Route/scholarshipRoutes.js")
+const eventRouteFile = path.resolve(__dirname, "../Route/eventRoutes.js")
+const majorRouteFile = path.resolve(__dirname, "../Route/majorRoutes.js")
+const savedUniversityRouteFile = path.resolve(__dirname, "../Route/savedUniversityRoutes.js")
+const savedScholarshipRouteFile = path.resolve(__dirname, "../Route/savedScholarshipRoutes.js")
+const savedEventRouteFile = path.resolve(__dirname, "../Route/savedEventRoutes.js")
+const savedMajorRouteFile = path.resolve(__dirname, "../Route/savedMajorRoutes.js")
 
 const swaggerOptions = {
     definition: {
@@ -34,7 +41,20 @@ const swaggerOptions = {
             }
         ]
     },
-    apis: [authRouteFile, userRouteFile, studentRouteFile, discoveryRoutes, aiRouteFile]
+    apis: [
+        authRouteFile,
+        userRouteFile,
+        studentRouteFile,
+        discoveryRoutes,
+        aiRouteFile,
+        scholarshipRouteFile,
+        eventRouteFile,
+        majorRouteFile,
+        savedUniversityRouteFile,
+        savedScholarshipRouteFile,
+        savedEventRouteFile,
+        savedMajorRouteFile
+    ]
 }
 
 const swaggerSpec = swaggerJsdoc(swaggerOptions)

@@ -61,19 +61,4 @@ const EventRegistration = sequelize.define(
   }
 );
 
-EventRegistration.associate = (models) => {
-  EventRegistration.belongsTo(models.Event, {
-    foreignKey: 'event_id',
-    as: 'event',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-  EventRegistration.belongsTo(models.StudentProfile, {
-    foreignKey: 'student_id',
-    as: 'student',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-};
-
 export default EventRegistration;

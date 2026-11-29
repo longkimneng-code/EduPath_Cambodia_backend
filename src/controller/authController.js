@@ -1,4 +1,4 @@
-import { registerUser, loginUser, logoutUser, refreshSession, forgotPassword, resetPassword, changePassword } from '../service/authService.js'
+import { registerUser, loginUser, loginWithGoogle, logoutUser, refreshSession, forgotPassword, resetPassword, changePassword } from '../service/authService.js'
 import {verifyEmail} from '../service/emailService.js'
 
 const getCookieOptions = () => ({
@@ -34,23 +34,41 @@ export const Register = async (req, res) => {
     }
 }
 
+const sendAuthLoginSuccess = (res, { user, accessToken, refreshToken }) => {
+    res.cookie('refreshToken', refreshToken, getCookieOptions())
+
+    return res.status(200).json({
+        message: 'Login successful',
+        accessToken,
+        user
+    })
+}
+
 // Login Controller
 export const Login = async (req, res) => {
     try {
         const { email, password } = req.body
 
-        const { user, accessToken, refreshToken } = await loginUser(email, password)
-
-        // Set Refresh Token Cookie
-        res.cookie('refreshToken', refreshToken, getCookieOptions())
-
-        return res.status(200).json({
-            message: 'Login successful',
-            accessToken,
-            user
-        })
+        const session = await loginUser(email, password)
+        return sendAuthLoginSuccess(res, session)
     } catch (error) {
         console.error('Login error:', error.message)
+
+        return res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : 'Internal server error'
+        })
+    }
+}
+
+// Google OAuth Login Controller
+export const GoogleLogin = async (req, res) => {
+    try {
+        const { credential } = req.body || {}
+
+        const session = await loginWithGoogle(credential)
+        return sendAuthLoginSuccess(res, session)
+    } catch (error) {
+        console.error('Google login error:', error.message)
 
         return res.status(error.statusCode || 500).json({
             message: error.statusCode ? error.message : 'Internal server error'

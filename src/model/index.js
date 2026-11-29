@@ -14,6 +14,9 @@ import EventRegistration from './eventRegistration.js'
 import Favorite from './favorite.js'
 import Review from './review.js'
 import Notification from './notification.js'
+import SavedScholarship from './savedScholarship.js'
+import SavedEvent from './savedEvent.js'
+import SavedMajor from './savedMajor.js'
 
 // --- User Associations ---
 User.hasMany(RefreshToken, {
@@ -231,6 +234,93 @@ Notification.belongsTo(StudentProfile, {
     onUpdate: 'CASCADE'
 })
 
+// --- Scholarship & SavedScholarship Associations ---
+Scholarship.hasMany(SavedScholarship, {
+    foreignKey: 'scholarship_id',
+    as: 'savedByStudents',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+SavedScholarship.belongsTo(Scholarship, {
+    foreignKey: 'scholarship_id',
+    as: 'scholarship',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+StudentProfile.hasMany(SavedScholarship, {
+    foreignKey: 'student_id',
+    as: 'savedScholarships',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+SavedScholarship.belongsTo(StudentProfile, {
+    foreignKey: 'student_id',
+    as: 'student',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+// --- Event & SavedEvent Associations ---
+Event.hasMany(SavedEvent, {
+    foreignKey: 'event_id',
+    as: 'savedByStudents',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+SavedEvent.belongsTo(Event, {
+    foreignKey: 'event_id',
+    as: 'event',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+StudentProfile.hasMany(SavedEvent, {
+    foreignKey: 'student_id',
+    as: 'savedEvents',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+SavedEvent.belongsTo(StudentProfile, {
+    foreignKey: 'student_id',
+    as: 'student',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+// --- Major & SavedMajor Associations ---
+Major.hasMany(SavedMajor, {
+    foreignKey: 'major_id',
+    as: 'savedByStudents',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+SavedMajor.belongsTo(Major, {
+    foreignKey: 'major_id',
+    as: 'major',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+StudentProfile.hasMany(SavedMajor, {
+    foreignKey: 'student_id',
+    as: 'savedMajors',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
+SavedMajor.belongsTo(StudentProfile, {
+    foreignKey: 'student_id',
+    as: 'student',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+})
+
 export {
     User,
     RefreshToken,
@@ -246,6 +336,9 @@ export {
     Event,
     EventRegistration,
     Favorite,
+    SavedScholarship,
+    SavedEvent,
+    SavedMajor,
     Review,
     Notification
 }

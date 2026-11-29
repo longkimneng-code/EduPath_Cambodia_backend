@@ -80,19 +80,4 @@ const Event = sequelize.define(
   }
 );
 
-Event.associate = (models) => {
-  Event.belongsTo(models.University, {
-    foreignKey: 'university_id',
-    as: 'university',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-  Event.hasMany(models.EventRegistration, {
-    foreignKey: 'event_id',
-    as: 'registrations',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-};
-
 export default Event;

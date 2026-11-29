@@ -26,7 +26,12 @@ const User = sequelize.define(
     },
     password_hash: {
       type: DataTypes.STRING(255),
-      allowNull: false,
+      allowNull: true,
+    },
+    google_id: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      unique: true,
     },
     role: {
       type: DataTypes.ENUM('student', 'admin', 'faculty'),

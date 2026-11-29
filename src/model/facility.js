@@ -47,13 +47,4 @@ const Facility = sequelize.define(
   }
 );
 
-Facility.associate = (models) => {
-  Facility.belongsTo(models.University, {
-    foreignKey: 'university_id',
-    as: 'university',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-};
-
 export default Facility;

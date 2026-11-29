@@ -53,19 +53,4 @@ const Favorite = sequelize.define(
   }
 );
 
-Favorite.associate = (models) => {
-  Favorite.belongsTo(models.StudentProfile, {
-    foreignKey: 'student_id',
-    as: 'student',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-  Favorite.belongsTo(models.University, {
-    foreignKey: 'university_id',
-    as: 'university',
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
-};
-
 export default Favorite;

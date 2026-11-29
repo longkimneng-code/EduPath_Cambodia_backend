@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import { randomBytes, createHash } from 'node:crypto'
+import { OAuth2Client } from 'google-auth-library'
 import { Op } from 'sequelize'
 import RefreshToken from '../model/refreshToken.js'
 import User from '../model/user.js'
@@ -40,6 +41,18 @@ const hashResetToken = (token) => {
     return createHash('sha256').update(token).digest('hex')
 }
 
+// Sanitize user payload returned in auth responses
+const sanitizeUser = (user) => ({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    profile_image: user.profile_image,
+    created_at: user.created_at,
+    updated_at: user.updated_at
+})
+
 // Save refresh token to db
 const saveRefreshToken = async (userId, refreshToken, transaction = null) => {
     const tokenHash = hashRefreshToken(refreshToken)
@@ -51,6 +64,20 @@ const saveRefreshToken = async (userId, refreshToken, transaction = null) => {
     }, transaction ? { transaction } : {})
 
     return refreshToken
+}
+
+// Issue JWT access token + persisted refresh token session
+const issueAuthSession = async (user, transaction = null) => {
+    const accessToken = createAccessToken(user)
+    const refreshToken = createRefreshToken()
+
+    await saveRefreshToken(user.id, refreshToken, transaction)
+
+    return {
+        user: sanitizeUser(user),
+        accessToken,
+        refreshToken
+    }
 }
 
 // Register Service
@@ -145,7 +172,7 @@ export const loginUser = async (email, password) => {
     })
 
 
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    if (!user || !user.password_hash || !(await bcrypt.compare(password, user.password_hash))) {
         const error = new Error('Email or password is invalid')
         error.statusCode = 401
         throw error
@@ -157,27 +184,136 @@ export const loginUser = async (email, password) => {
         throw error
     }
 
-    const accessToken = createAccessToken(user)
-    const refreshToken = createRefreshToken()
+    return await issueAuthSession(user)
+}
 
-    await saveRefreshToken(user.id, refreshToken)
-
-    const sanitizedUser = {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        profile_image: user.profile_image,
-        created_at: user.created_at,
-        updated_at: user.updated_at
+// Google OAuth Login Service
+export const loginWithGoogle = async (credential) => {
+    if (!credential || typeof credential !== 'string' || !credential.trim()) {
+        const error = new Error('Google credential is required')
+        error.statusCode = 400
+        throw error
     }
 
-    return {
-        user: sanitizedUser,
-        accessToken,
-        refreshToken
+    const clientId = process.env.GOOGLE_CLIENT_ID
+    if (!clientId) {
+        throw new Error('GOOGLE_CLIENT_ID is not configured')
     }
+
+    const idToken = credential.trim()
+    if (idToken.split('.').length !== 3) {
+        const error = new Error('Invalid Google token')
+        error.statusCode = 401
+        throw error
+    }
+
+    let payload
+    try {
+        const client = new OAuth2Client(clientId)
+        const ticket = await client.verifyIdToken({
+            idToken,
+            audience: clientId
+        })
+        payload = ticket.getPayload()
+    } catch {
+        const error = new Error('Invalid Google token')
+        error.statusCode = 401
+        throw error
+    }
+
+    if (!payload || !payload.sub || !payload.email) {
+        const error = new Error('Invalid Google token payload')
+        error.statusCode = 401
+        throw error
+    }
+
+    if (payload.email_verified !== true) {
+        const error = new Error('Google account email is not verified')
+        error.statusCode = 403
+        throw error
+    }
+
+    const googleId = String(payload.sub)
+    const normalizedEmail = payload.email.trim().toLowerCase()
+    const displayName = payload.name && payload.name.trim()
+        ? payload.name.trim()
+        : normalizedEmail.split('@')[0]
+    const picture = typeof payload.picture === 'string' && payload.picture.trim().length > 0 && payload.picture.trim().length <= 255
+        ? payload.picture.trim()
+        : null
+
+    return await sequelize.transaction(async (transaction) => {
+        let user = await User.findOne({
+            where: { google_id: googleId },
+            transaction,
+            lock: transaction.LOCK.UPDATE
+        })
+
+        if (user) {
+            let needsSave = false
+            if (!user.profile_image && picture) {
+                user.profile_image = picture
+                needsSave = true
+            }
+            if (!user.isEmailVerified) {
+                user.isEmailVerified = true
+                needsSave = true
+            }
+            if (needsSave) {
+                await user.save({ transaction })
+            }
+        } else {
+            user = await User.findOne({
+                where: { email: normalizedEmail },
+                transaction,
+                lock: transaction.LOCK.UPDATE
+            })
+
+            if (user) {
+                if (!user.isEmailVerified) {
+                    const error = new Error('Please verify your existing account email before linking with Google')
+                    error.statusCode = 403
+                    throw error
+                }
+
+                if (user.google_id && user.google_id !== googleId) {
+                    const error = new Error('Email is already linked to another Google account')
+                    error.statusCode = 409
+                    throw error
+                }
+
+                user.google_id = googleId
+                if (!user.profile_image && picture) {
+                    user.profile_image = picture
+                }
+                await user.save({ transaction })
+            } else {
+                user = await User.create({
+                    name: displayName,
+                    email: normalizedEmail,
+                    google_id: googleId,
+                    password_hash: null,
+                    role: 'student',
+                    profile_image: picture,
+                    isEmailVerified: true
+                }, { transaction })
+
+                await StudentProfile.create({
+                    user_id: user.id
+                }, { transaction })
+            }
+        }
+
+        if (user.role === 'student') {
+            await StudentProfile.findOrCreate({
+                where: { user_id: user.id },
+                defaults: { user_id: user.id },
+                transaction
+            })
+        }
+
+        return await issueAuthSession(user, transaction)
+    })
 }
 
 // Get Profile
@@ -270,6 +406,12 @@ export const changePassword = async (userId, currentPassword, newPassword) => {
     if (!user) {
         const error = new Error('User not found')
         error.statusCode = 404
+        throw error
+    }
+
+    if (!user.password_hash) {
+        const error = new Error('Password login is not configured for this Google-linked account. Use Forgot Password to set a password.')
+        error.statusCode = 400
         throw error
     }
 

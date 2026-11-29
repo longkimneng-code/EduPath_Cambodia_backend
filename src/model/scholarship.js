@@ -83,13 +83,4 @@ const Scholarship = sequelize.define(
   }
 );
 
-Scholarship.associate = (models) => {
-  Scholarship.belongsTo(models.University, {
-    foreignKey: 'university_id',
-    as: 'university',
-    onDelete: 'SET NULL',
-    onUpdate: 'CASCADE',
-  });
-};
-
 export default Scholarship;
