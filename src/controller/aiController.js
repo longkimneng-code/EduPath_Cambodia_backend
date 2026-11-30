@@ -85,6 +85,53 @@ export async function generate(req, res) {
   }
 }
 
+export async function getMajorAssessmentQuestions(req, res) {
+  try {
+    const data = await aiClientService.getMajorAssessmentQuestions(req.query.lang);
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (err) {
+    console.error('Failed to get assessment questions:', err.message);
+    const statusCode = err.statusCode || 500;
+    return res.status(statusCode).json({
+      success: false,
+      message: err.message || 'Failed to retrieve assessment questions',
+    });
+  }
+}
+
+export async function analyzeMajorAssessment(req, res) {
+  try {
+    const { answers, language } = req.body;
+
+    if (!answers || !Array.isArray(answers) || answers.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Field "answers" must be a non-empty array of question responses',
+      });
+    }
+
+    const data = await aiClientService.analyzeMajorAssessment({
+      answers,
+      language: language || 'en',
+    });
+
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (err) {
+    console.error('Major assessment analysis failed:', err.message);
+    const statusCode = err.statusCode || 500;
+    return res.status(statusCode).json({
+      success: false,
+      message: err.message || 'Failed to analyze assessment answers',
+    });
+  }
+}
+
 export async function health(req, res) {
   const healthData = await aiClientService.healthCheck();
   return res.status(200).json({
@@ -99,6 +146,8 @@ export const aiController = {
   recommendMajor,
   generate,
   health,
+  getMajorAssessmentQuestions,
+  analyzeMajorAssessment,
   // Backwards compatibility aliases if needed
   handleChat: chat,
   handleRecommendMajor: recommendMajor,

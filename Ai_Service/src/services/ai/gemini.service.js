@@ -1,7 +1,10 @@
 import { generateContentResilient } from '../../config/gemini.js';
+import { MAJOR_ASSESSMENT_SECTIONS } from '../../config/majorAssessmentQuestions.js';
 import {
   SYSTEM_INSTRUCTION_BASE,
+  MAJOR_ASSESSMENT_SYSTEM,
   buildChatContents,
+  buildMajorAssessmentAnalysisPrompt,
   detectLanguage,
 } from '../../prompts/geminiPrompt.js';
 
@@ -86,6 +89,90 @@ export class GeminiService {
       inputTokenCount: result.usageMetadata?.promptTokenCount ?? null,
       outputTokenCount: result.usageMetadata?.candidatesTokenCount ?? null,
       characterCount: reply.length,
+    };
+  }
+
+  /**
+   * Retrieves the 9-question major assessment bank with optional localization
+   */
+  getMajorAssessmentQuestions(language = null) {
+    const lang = language === 'km' ? 'km' : language === 'en' ? 'en' : null;
+
+    const sections = MAJOR_ASSESSMENT_SECTIONS.map((sec) => ({
+      id: sec.id,
+      key: sec.key,
+      title: lang ? sec.title[lang] : sec.title.en,
+      description: lang ? sec.description[lang] : sec.description.en,
+      rawTitle: sec.title,
+      rawDescription: sec.description,
+      questions: sec.questions.map((q) => ({
+        id: q.id,
+        questionNumber: q.questionNumber,
+        title: lang ? q.title[lang] : q.title.en,
+        rawTitle: q.title,
+        options: q.options.map((opt) => ({
+          id: opt.id,
+          text: lang ? opt.text[lang] : opt.text.en,
+          rawText: opt.text,
+        })),
+        allowCustom: q.allowCustom,
+        customPlaceholder: lang ? q.customPlaceholder[lang] : q.customPlaceholder.en,
+        rawCustomPlaceholder: q.customPlaceholder,
+      })),
+    }));
+
+    const totalQuestions = sections.reduce((acc, s) => acc + s.questions.length, 0);
+
+    return {
+      totalSections: sections.length,
+      totalQuestions,
+      language: lang || 'bilingual',
+      sections,
+    };
+  }
+
+  /**
+   * Performs strategic diagnostic evaluation of student assessment answers
+   */
+  async analyzeMajorAssessment({ answers, language = 'en', client }) {
+    const startTime = Date.now();
+    const prompt = buildMajorAssessmentAnalysisPrompt({ answers, language });
+
+    const contents = [{ role: 'user', parts: [{ text: prompt }] }];
+
+    const result = await this.generator({
+      contents,
+      systemInstruction: MAJOR_ASSESSMENT_SYSTEM,
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      client,
+    });
+
+    const durationMs = Date.now() - startTime;
+    const rawText = result.text || '{}';
+
+    let parsedAnalysis;
+    try {
+      parsedAnalysis = JSON.parse(rawText);
+    } catch {
+      // Strip markdown code fences if present
+      const cleaned = rawText.replace(/```(?:json)?\s*([\s\S]*?)\s*```/g, '$1').trim();
+      try {
+        parsedAnalysis = JSON.parse(cleaned);
+      } catch {
+        parsedAnalysis = {
+          rawOutput: rawText,
+          parseError: true,
+        };
+      }
+    }
+
+    return {
+      analysis: parsedAnalysis,
+      modelUsed: result.model,
+      durationMs,
+      inputTokenCount: result.usageMetadata?.promptTokenCount ?? null,
+      outputTokenCount: result.usageMetadata?.candidatesTokenCount ?? null,
     };
   }
 }

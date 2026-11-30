@@ -143,3 +143,67 @@ test('POST /api/ai/recommend-major returns structured major recommendations', as
   assert.equal(json.success, true);
   assert.ok(json.data.recommendedMajors || json.data.summary);
 });
+
+test('GET /api/ai/major-assessment/questions returns questionnaire bank via Edu_backend gateway', async () => {
+  const res = await fetch(`${base}/major-assessment/questions`);
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.success, true);
+  assert.equal(json.data.totalSections, 3);
+  assert.equal(json.data.totalQuestions, 9);
+  assert.equal(json.data.sections.length, 3);
+  assert.equal(json.data.sections[0].questions[0].allowCustom, true);
+});
+
+test('POST /api/ai/major-assessment/analyze rejects empty answers with 400', async () => {
+  const res = await fetch(`${base}/major-assessment/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answers: [] }),
+  });
+  assert.equal(res.status, 400);
+  const json = await res.json();
+  assert.equal(json.success, false);
+});
+
+test('POST /api/ai/major-assessment/analyze produces diagnostic major recommendation', async (t) => {
+  if (!process.env.GEMINI_API_KEY) {
+    t.skip('Skipping live Gemini test because GEMINI_API_KEY is not set');
+    return;
+  }
+
+  const res = await fetch(`${base}/major-assessment/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      answers: [
+        {
+          questionId: 'q1_free_time',
+          selectedOptionId: 'opt1',
+          customText: 'Love building web apps and Python scripts',
+        },
+        {
+          questionId: 'q4_highschool_track',
+          selectedOptionId: 'opt1',
+        },
+        {
+          questionId: 'q5_strongest_subjects',
+          selectedOptionId: 'opt1',
+        },
+        {
+          questionId: 'q7_future_career',
+          selectedOptionId: 'opt1',
+        },
+      ],
+      language: 'en',
+    }),
+  });
+
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.success, true);
+  assert.ok(json.data);
+  assert.ok(Array.isArray(json.data.topRecommendedMajors));
+  assert.ok(json.data.topRecommendedMajors.length > 0);
+  assert.ok(json.data.studentSummary);
+});

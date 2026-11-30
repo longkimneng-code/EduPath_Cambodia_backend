@@ -1,5 +1,12 @@
 import express from 'express';
-import { chat, generate, health, recommendMajor } from '../controller/aiController.js';
+import {
+  chat,
+  generate,
+  health,
+  recommendMajor,
+  getMajorAssessmentQuestions,
+  analyzeMajorAssessment,
+} from '../controller/aiController.js';
 
 const router = express.Router();
 
@@ -21,6 +28,71 @@ const router = express.Router();
  *         description: AI service is healthy
  */
 router.get('/health', health);
+
+/**
+ * @swagger
+ * /api/ai/major-assessment/questions:
+ *   get:
+ *     summary: Retrieve the 9-question major assessment bank divided into 3 strategic sections
+ *     tags: [AI Guidance]
+ *     parameters:
+ *       - in: query
+ *         name: lang
+ *         schema:
+ *           type: string
+ *           enum: [en, km]
+ *         description: Optional language filter ('en' for English, 'km' for Khmer)
+ *     responses:
+ *       200:
+ *         description: Questionnaire retrieved successfully
+ */
+router.get('/major-assessment/questions', getMajorAssessmentQuestions);
+
+/**
+ * @swagger
+ * /api/ai/major-assessment/analyze:
+ *   post:
+ *     summary: Submit completed assessment answers for strategic AI diagnostic analysis
+ *     tags: [AI Guidance]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - answers
+ *             properties:
+ *               language:
+ *                 type: string
+ *                 enum: [en, km]
+ *                 example: en
+ *               answers:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required:
+ *                     - questionId
+ *                   properties:
+ *                     questionId:
+ *                       type: string
+ *                       example: q1_free_time
+ *                     selectedOptionId:
+ *                       type: string
+ *                       example: opt1
+ *                     selectedOptionText:
+ *                       type: string
+ *                       example: Building websites, coding, gaming, or exploring new technologies
+ *                     customText:
+ *                       type: string
+ *                       example: I also build mobile apps and Discord bots in my spare time.
+ *     responses:
+ *       200:
+ *         description: Comprehensive major assessment recommendations
+ *       400:
+ *         description: Validation error
+ */
+router.post('/major-assessment/analyze', analyzeMajorAssessment);
 
 /**
  * @swagger

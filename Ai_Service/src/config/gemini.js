@@ -36,6 +36,7 @@ async function executeGenerationWithFailover({
   contents,
   systemInstruction,
   temperature,
+  responseMimeType,
   client = ai,
 }) {
   let lastError = null;
@@ -47,13 +48,16 @@ async function executeGenerationWithFailover({
 
     for (let attempt = 0; attempt <= env.GEMINI_MAX_RETRIES_PER_MODEL; attempt++) {
       try {
+        const config = {
+          ...(systemInstruction && { systemInstruction }),
+          ...(temperature !== undefined && { temperature }),
+          ...(responseMimeType && { responseMimeType }),
+        };
+
         const response = await client.models.generateContent({
           model,
           contents,
-          config: {
-            ...(systemInstruction && { systemInstruction }),
-            ...(temperature !== undefined && { temperature }),
-          },
+          config,
         });
 
         return {
@@ -118,6 +122,7 @@ export async function generateContentResilient({
   contents,
   systemInstruction,
   temperature,
+  responseMimeType,
   timeoutMs = env.GEMINI_TIMEOUT_MS,
   client = ai,
 }) {
@@ -131,7 +136,7 @@ export async function generateContentResilient({
 
   try {
     return await Promise.race([
-      executeGenerationWithFailover({ contents, systemInstruction, temperature, client }),
+      executeGenerationWithFailover({ contents, systemInstruction, temperature, responseMimeType, client }),
       timeoutPromise,
     ]);
   } finally {

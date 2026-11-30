@@ -1,3 +1,5 @@
+import { MAJOR_ASSESSMENT_SECTIONS } from '../config/majorAssessmentQuestions.js';
+
 /**
  * Language detection helper for Khmer vs English
  */
@@ -142,3 +144,135 @@ GROUNDING & TRUTH RULES:
     return `STUDENT QUESTION:\n"${question}"\n\nRETRIEVED CONTEXT EVIDENCE:\n${contextText}\n\nPlease provide your grounded response with citations:`;
   },
 };
+
+/**
+ * Major Assessment Counselor System Instruction
+ */
+export const MAJOR_ASSESSMENT_SYSTEM = `You are the Lead Academic Advisor and Career Strategist at EduPath Cambodia.
+Your specialty is comprehensive diagnostic evaluation for Cambodian high school students (grades 10-12, BacII candidates, and fresh graduates) to match them with optimal university majors and viable career trajectories in Cambodia.
+You have deep domain knowledge of:
+- Leading Cambodian universities: CADT, RUPP, ITC, Paragon International University, AUPP, NUM, RULE, UHS, Norton, etc.
+- Cambodia's national high school tracks: BacII Science Track (គណិតវិទ្យា, រូបវិទ្យា, គីមីវិទ្យា, ជីវវិទ្យា) vs Social Track (អក្សរសាស្ត្រខ្មែរ, ប្រវត្តិវិទ្យា, ភូមិវិទ្យា, សីលធម៌), and grade significance (A to E).
+- Emerging economic and job market realities in Cambodia (software engineering, cloud & cybersecurity, data science & AI, FinTech, digital business & startups, engineering disciplines, medical sciences, corporate law).
+- Scholarship schemes (e.g. Techo Digital Talent Scholarship, MoEYS national scholarships, university-specific merit grants).`;
+
+/**
+ * Format student answers against the assessment question bank into structured readable text
+ */
+export function formatAssessmentAnswers(answers = [], language = 'en') {
+  const answerMap = new Map();
+  for (const item of answers) {
+    if (item && item.questionId) {
+      answerMap.set(item.questionId, item);
+    }
+  }
+
+  const sectionsFormatted = [];
+
+  for (const section of MAJOR_ASSESSMENT_SECTIONS) {
+    const secTitle = language === 'km' ? section.title.km : section.title.en;
+    const lines = [`### ${secTitle}`];
+
+    for (const q of section.questions) {
+      const qTitle = language === 'km' ? q.title.km : q.title.en;
+      const ans = answerMap.get(q.id);
+
+      if (!ans) continue;
+
+      let answerText = '';
+      if (ans.selectedOptionId) {
+        const option = q.options.find((opt) => opt.id === ans.selectedOptionId);
+        if (option) {
+          answerText = language === 'km' ? option.text.km : option.text.en;
+        } else if (ans.selectedOptionText) {
+          answerText = ans.selectedOptionText;
+        }
+      } else if (ans.selectedOptionText) {
+        answerText = ans.selectedOptionText;
+      }
+
+      const parts = [];
+      if (answerText) {
+        parts.push(`- Choice: ${answerText}`);
+      }
+      if (ans.customText && ans.customText.trim()) {
+        parts.push(`- Additional / Custom Input: ${ans.customText.trim()}`);
+      }
+
+      if (parts.length > 0) {
+        lines.push(`* Question ${q.questionNumber} (${qTitle}):\n  ${parts.join('\n  ')}`);
+      }
+    }
+
+    if (lines.length > 1) {
+      sectionsFormatted.push(lines.join('\n'));
+    }
+  }
+
+  return sectionsFormatted.join('\n\n');
+}
+
+/**
+ * Builds user prompt for analyzing assessment answers and producing structured JSON
+ */
+export function buildMajorAssessmentAnalysisPrompt({ answers = [], language = 'en' }) {
+  const formattedAnswers = formatAssessmentAnswers(answers, language);
+
+  const languageDirective = language === 'km'
+    ? 'All diagnostic feedback, summaries, fit reasoning, university highlights, career paths, and advice MUST be written in natural, supportive, and fluent Khmer (ភាសាខ្មែរ). Keep university names and standard academic/tech terms easily recognizable.'
+    : 'All diagnostic feedback, summaries, fit reasoning, university highlights, career paths, and advice MUST be written in clear, professional, and encouraging English.';
+
+  return `Here are the student's completed diagnostic assessment answers across 3 key dimensions (Hobbies & Interests, High School Education & Academics, Career Goals & Study Priorities):
+
+${formattedAnswers || 'No structured answers provided.'}
+
+LANGUAGE INSTRUCTION:
+${languageDirective}
+
+TASK:
+Perform a deep, balanced analysis of the student's personal interests (Section 1), academic foundation & BacII stream (Section 2), and career aspirations & institutional priorities (Section 3).
+Recommend the top 3 best-fitting university majors in Cambodia, backed by specific rationale and real Cambodian higher education institutions.
+
+You MUST respond ONLY with a valid JSON object matching the following schema exactly (no markdown code fence, no trailing commas, no extra commentary):
+{
+  "studentSummary": "2-3 sentence strategic diagnostic assessment of the student profile, core interests, and aptitude.",
+  "topRecommendedMajors": [
+    {
+      "majorName": "Name of university major (e.g. Software Engineering & Computer Science)",
+      "matchPercentage": 95,
+      "tagline": "A 1-sentence hook highlighting why this fits them",
+      "alignmentAnalysis": {
+        "hobbiesFit": "How this major aligns directly with their personal hobbies and tasks from Section 1",
+        "academicsFit": "How their BacII track, subject strengths, and learning style from Section 2 support success",
+        "careerFit": "How this major fulfills their career ambitions and preferred work environment from Section 3"
+      },
+      "recommendedCambodianUniversities": [
+        {
+          "name": "Full university name (e.g. Cambodia Academy of Digital Technology - CADT)",
+          "curriculumHighlight": "Why this university is exceptionally strong for this major",
+          "scholarshipOpportunities": "Available scholarships or admission tips (e.g. Techo Digital Talent Scholarship)"
+        }
+      ],
+      "careerOpportunities": [
+        "Specific job role 1",
+        "Specific job role 2",
+        "Specific job role 3"
+      ],
+      "preparationAdvice": "Concrete, practical steps the student should take before freshman year starts"
+    }
+  ],
+  "alternativeMajors": [
+    {
+      "majorName": "Alternative or adjacent major name",
+      "whyConsider": "Brief reason why this alternative is worth considering"
+    }
+  ],
+  "bacIIAdvice": "Targeted advice based on the student's BacII track and subject grades",
+  "actionPlan": [
+    "Actionable step 1",
+    "Actionable step 2",
+    "Actionable step 3",
+    "Actionable step 4"
+  ]
+}`;
+}

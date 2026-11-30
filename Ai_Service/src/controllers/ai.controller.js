@@ -123,6 +123,60 @@ export class AiController {
       language: result.language,
     });
   };
+
+  getAssessmentQuestions = async (req, res) => {
+    const { lang } = req.query;
+    const data = this.service.getMajorAssessmentQuestions(lang);
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  };
+
+  analyzeAssessment = async (req, res) => {
+    const { answers, language } = req.body;
+
+    if (!answers || !Array.isArray(answers) || answers.length === 0) {
+      throw ApiError.badRequest('Field "answers" must be a non-empty array of question responses');
+    }
+
+    if (answers.length > 10) {
+      throw ApiError.badRequest('Assessment answers cannot exceed 10 responses');
+    }
+
+    for (let i = 0; i < answers.length; i++) {
+      const item = answers[i];
+      if (!item || typeof item !== 'object') {
+        throw ApiError.badRequest(`Answer at index ${i} must be an object`);
+      }
+      if (!item.questionId || typeof item.questionId !== 'string') {
+        throw ApiError.badRequest(`Answer at index ${i} requires a valid "questionId"`);
+      }
+      const hasOptionId = typeof item.selectedOptionId === 'string' && item.selectedOptionId.trim();
+      const hasOptionText = typeof item.selectedOptionText === 'string' && item.selectedOptionText.trim();
+      const hasCustomText = typeof item.customText === 'string' && item.customText.trim();
+
+      if (!hasOptionId && !hasOptionText && !hasCustomText) {
+        throw ApiError.badRequest(`Answer at index ${i} must provide at least a selected option or custom text`);
+      }
+    }
+
+    if (language !== undefined && typeof language !== 'string') {
+      throw ApiError.badRequest('Field "language" must be a string ("en" or "km")');
+    }
+
+    const result = await this.service.analyzeMajorAssessment({
+      answers,
+      language: language || 'en',
+    });
+
+    return res.status(200).json({
+      success: true,
+      model: result.modelUsed,
+      durationMs: result.durationMs,
+      data: result.analysis,
+    });
+  };
 }
 
 export const aiController = new AiController();

@@ -220,3 +220,108 @@ test('Phase 2 RAG: context parameter is appended cleanly for future retrieval', 
   assert.ok(observedPrompt.includes('CADT 2026 Admissions: Batch 1 closes Dec 15'));
   assert.ok(observedPrompt.includes('What are CADT admission deadlines?'));
 });
+
+test('Major Assessment: getMajorAssessmentQuestions returns 9 questions across 3 sections', () => {
+  const service = new GeminiService();
+  const res = service.getMajorAssessmentQuestions();
+
+  assert.equal(res.totalSections, 3);
+  assert.equal(res.totalQuestions, 9);
+  assert.equal(res.sections.length, 3);
+
+  // Section 1: Hobbies & Personal Interests
+  assert.equal(res.sections[0].key, 'hobbies_interests');
+  assert.equal(res.sections[0].questions.length, 3);
+  assert.equal(res.sections[0].questions[0].id, 'q1_free_time');
+  assert.equal(res.sections[0].questions[0].allowCustom, true);
+
+  // Section 2: High School Education & Academics
+  assert.equal(res.sections[1].key, 'education_academics');
+  assert.equal(res.sections[1].questions.length, 3);
+
+  // Section 3: Career Goals & Logistics
+  assert.equal(res.sections[2].key, 'career_goals_logistics');
+  assert.equal(res.sections[2].questions.length, 3);
+});
+
+test('Major Assessment: getMajorAssessmentQuestions with language=km localizes texts', () => {
+  const service = new GeminiService();
+  const res = service.getMajorAssessmentQuestions('km');
+
+  assert.equal(res.language, 'km');
+  assert.ok(res.sections[0].title.includes('ផ្នែកទី១'));
+  assert.ok(res.sections[0].questions[0].title.includes('តើសកម្មភាពអ្វីខ្លះ'));
+});
+
+test('Major Assessment: analyzeMajorAssessment formats answers and parses JSON response', async () => {
+  const mockPayload = {
+    studentSummary: 'Strong tech and logical affinity.',
+    topRecommendedMajors: [
+      {
+        majorName: 'Software Engineering',
+        matchPercentage: 95,
+        tagline: 'Perfect match for logic and software builders.',
+        alignmentAnalysis: {
+          hobbiesFit: 'Loves coding and computers.',
+          academicsFit: 'High scores in Math.',
+          careerFit: 'Wants to work in software development.',
+        },
+        recommendedCambodianUniversities: [
+          {
+            name: 'Cambodia Academy of Digital Technology (CADT)',
+            curriculumHighlight: 'Excellence in software development.',
+            scholarshipOpportunities: 'Techo Digital Talent Scholarship.',
+          },
+        ],
+        careerOpportunities: ['Full-stack Developer', 'Software Engineer'],
+        preparationAdvice: 'Practice programming fundamentals.',
+      },
+    ],
+    alternativeMajors: [
+      {
+        majorName: 'Data Science',
+        whyConsider: 'Strong math aptitude.',
+      },
+    ],
+    bacIIAdvice: 'Maintain Grade A or B in BacII Science stream.',
+    actionPlan: ['Prepare for CADT entrance test.'],
+  };
+
+  const mockClient = {
+    models: {
+      generateContent: async ({ config }) => {
+        assert.equal(config.responseMimeType, 'application/json');
+        return {
+          text: JSON.stringify(mockPayload),
+          usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 200 },
+        };
+      },
+    },
+  };
+
+  const service = new GeminiService((params) => generateContentResilient({ ...params, client: mockClient }));
+
+  const res = await service.analyzeMajorAssessment({
+    answers: [
+      {
+        questionId: 'q1_free_time',
+        selectedOptionId: 'opt1',
+        customText: 'I build mini games',
+      },
+      {
+        questionId: 'q4_highschool_track',
+        selectedOptionId: 'opt1',
+      },
+      {
+        questionId: 'q7_future_career',
+        selectedOptionId: 'opt1',
+      },
+    ],
+    language: 'en',
+  });
+
+  assert.equal(res.analysis.topRecommendedMajors[0].majorName, 'Software Engineering');
+  assert.equal(res.analysis.topRecommendedMajors[0].matchPercentage, 95);
+  assert.equal(res.inputTokenCount, 120);
+  assert.equal(res.outputTokenCount, 200);
+});

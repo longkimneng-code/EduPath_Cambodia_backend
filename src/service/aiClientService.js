@@ -114,6 +114,23 @@ export const aiClientService = {
   },
 
   /**
+   * Retrieves the 9-question assessment bank from Ai_Service
+   */
+  async getMajorAssessmentQuestions(language = null) {
+    const query = language ? `?lang=${encodeURIComponent(language)}` : '';
+    const res = await callAiService(`/api/ai/major-assessment/questions${query}`, null, 'GET');
+    return res;
+  },
+
+  /**
+   * Submits answers to Ai_Service for strategic diagnostic analysis
+   */
+  async analyzeMajorAssessment({ answers, language = 'en' }) {
+    const res = await callAiService('/api/ai/major-assessment/analyze', { answers, language }, 'POST');
+    return res;
+  },
+
+  /**
    * Health check for AI microservice
    */
   async healthCheck() {
