@@ -34,7 +34,7 @@ async function callAiService(path, body = null, method = 'POST') {
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-      const msg = data?.message || `AI service returned HTTP ${response.status}`;
+      const msg = data?.message || data?.error || `AI service returned HTTP ${response.status}`;
       const err = new ApiError(response.status, msg, data?.details);
       throw err;
     }

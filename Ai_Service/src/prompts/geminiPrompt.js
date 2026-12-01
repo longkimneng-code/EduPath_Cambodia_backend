@@ -209,6 +209,22 @@ export function formatAssessmentAnswers(answers = [], language = 'en') {
     }
   }
 
+  // Include any custom/extra answers whose questionId is outside the 9-question bank
+  const knownIds = new Set(
+    MAJOR_ASSESSMENT_SECTIONS.flatMap((s) => s.questions.map((q) => q.id))
+  );
+  const extraLines = [];
+  for (const item of answers) {
+    if (!item?.questionId || knownIds.has(item.questionId)) continue;
+    const text = [item.selectedOptionText, item.customText].filter(Boolean).join(' — ').trim();
+    if (text) {
+      extraLines.push(`* Additional Input (${item.questionId}): ${text}`);
+    }
+  }
+  if (extraLines.length > 0) {
+    sectionsFormatted.push(`### Additional Student Notes\n${extraLines.join('\n')}`);
+  }
+
   return sectionsFormatted.join('\n\n');
 }
 

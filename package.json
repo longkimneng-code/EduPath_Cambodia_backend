@@ -13,6 +13,7 @@
     "migrate:undo": "npx sequelize-cli db:migrate:undo",
     "db:discovery": "node src/scripts/setupDiscovery.js",
     "seed:universities": "node src/seeders/universities.js",
+    "seed:admin": "node src/seeders/admin.js",
     "dev": "nodemon src/server.js"
   },
   "keywords": [],
