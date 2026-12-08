@@ -2,6 +2,9 @@
 import { Router } from 'express';
 import { createUniversityController } from '../controller/universityController.js';
 import { createUniversityService } from '../service/universityService.js';
+import { verifyToken } from '../middleware/authMiddleware.js';
+import roleMiddleware from '../middleware/roleMiddleware.js';
+import { CreateUniversity, DeleteUniversity, UpdateUniversity } from '../controller/adminUniversityController.js';
 
 export function createDiscoveryRoutes(service = createUniversityService()) {
   const router = Router();
@@ -166,6 +169,9 @@ export function createDiscoveryRoutes(service = createUniversityService()) {
    *         description: Internal server error
    */
   router.get('/universities/:id', controller.detail);
+  router.post('/universities', verifyToken, roleMiddleware('admin'), CreateUniversity);
+  router.put('/universities/:id', verifyToken, roleMiddleware('admin'), UpdateUniversity);
+  router.delete('/universities/:id', verifyToken, roleMiddleware('admin'), DeleteUniversity);
 
   /**
    * @swagger
