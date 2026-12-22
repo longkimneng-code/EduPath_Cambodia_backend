@@ -4,7 +4,7 @@ import { createUniversityController } from '../controller/universityController.j
 import { createUniversityService } from '../service/universityService.js';
 import { verifyToken } from '../middleware/authMiddleware.js';
 import roleMiddleware from '../middleware/roleMiddleware.js';
-import { CreateUniversity, DeleteUniversity, UpdateUniversity } from '../controller/adminUniversityController.js';
+import { UpdateUniversity } from '../controller/adminUniversityController.js';
 
 export function createDiscoveryRoutes(service = createUniversityService()) {
   const router = Router();
@@ -111,6 +111,43 @@ export function createDiscoveryRoutes(service = createUniversityService()) {
    *         description: Internal server error
    */
   router.get('/universities', controller.list);
+  const requireAdmin = (req, res, next) => {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ message: 'Only admins can manage universities.' });
+    }
+    next();
+  };
+  router.post('/universities', verifyToken, requireAdmin, controller.create);
+  router.patch('/universities/:id', verifyToken, requireAdmin, controller.update);
+  /**
+   * @swagger
+   * /api/universities/{id}:
+   *   delete:
+   *     tags: [Universities]
+   *     summary: Delete a university as an administrator
+   *     security: [{ bearerAuth: [] }]
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: integer, minimum: 1 }
+   *     responses:
+   *       200: { description: University deleted }
+   *       400: { description: Invalid university ID }
+   *       401: { description: Authentication required }
+   *       403: { description: Administrator account required }
+   *       404: { description: University not found }
+   *       409: { description: University has linked records }
+   *       503: { description: Safe deletion could not be verified }
+   */
+  router.delete('/universities/:id', verifyToken, requireAdmin, controller.remove);
+
+  // Older servers have the legacy DELETE route but do not recognize this path.
+  router.get('/universities/:id/guarded-delete', verifyToken, requireAdmin, (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  }, controller.deleteCapability);
+  router.delete('/universities/:id/guarded-delete', verifyToken, requireAdmin, controller.remove);
 
   /**
    * @swagger
@@ -169,9 +206,7 @@ export function createDiscoveryRoutes(service = createUniversityService()) {
    *         description: Internal server error
    */
   router.get('/universities/:id', controller.detail);
-  router.post('/universities', verifyToken, roleMiddleware('admin'), CreateUniversity);
   router.put('/universities/:id', verifyToken, roleMiddleware('admin'), UpdateUniversity);
-  router.delete('/universities/:id', verifyToken, roleMiddleware('admin'), DeleteUniversity);
 
   /**
    * @swagger

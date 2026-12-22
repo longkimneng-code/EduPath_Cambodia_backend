@@ -29,6 +29,7 @@ const University = sequelize.define(
         isFeatured: {type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false},
         sourceUrl: {type: DataTypes.STRING(500), allowNull: true},
         informationVerifiedAt: {type: DataTypes.DATE, allowNull: true},
+        referenceProfile: {type: DataTypes.JSON, allowNull: true},
     },
     {
         tableName: "universities",

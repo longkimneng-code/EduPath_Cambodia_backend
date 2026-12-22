@@ -18,6 +18,8 @@ const savedScholarshipRouteFile = path.resolve(__dirname, "../Route/savedScholar
 const savedEventRouteFile = path.resolve(__dirname, "../Route/savedEventRoutes.js")
 const savedMajorRouteFile = path.resolve(__dirname, "../Route/savedMajorRoutes.js")
 
+const newsletterRouteFile = path.resolve(__dirname, "../Route/newsletterRoutes.js")
+
 const swaggerOptions = {
     definition: {
         components: {
@@ -53,6 +55,7 @@ const swaggerOptions = {
         savedUniversityRouteFile,
         savedScholarshipRouteFile,
         savedEventRouteFile,
+        newsletterRouteFile,
         savedMajorRouteFile
     ]
 }

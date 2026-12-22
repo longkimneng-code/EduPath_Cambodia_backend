@@ -1,3 +1,4 @@
+import { getRegistration, registerForEvent } from '../service/eventRegistrationService.js';
 import express from 'express';
 import {
   CreateEvent,
@@ -294,6 +295,37 @@ router.get('/', GetEvents);
  *         description: Internal server error
  */
 router.get('/:id', GetEventById);
+/**
+ * @swagger
+ * /api/events/{id}/registration:
+ *   parameters:
+ *     - in: path
+ *       name: id
+ *       required: true
+ *       schema: { type: integer, minimum: 1 }
+ *   get:
+ *     tags: [Events]
+ *     summary: Get the signed-in student's event registration
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Registration or null when the student has not registered }
+ *       401: { description: Authentication required }
+ *       403: { description: Student account required }
+ *   post:
+ *     tags: [Events]
+ *     summary: Register the signed-in student for an event
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Saved registration }
+ *       404: { description: Event or student profile not found }
+ *       409: { description: Registration is closed }
+ */
+router.get('/:id/registration', verifyToken, roleMiddleware('student'), async (req, res) => {
+  res.json({ data: await getRegistration(req.user.id, req.params.id) });
+});
+router.post('/:id/registration', verifyToken, roleMiddleware('student'), async (req, res) => {
+  res.json({ data: await registerForEvent(req.user.id, req.params.id) });
+});
 
 /**
  * @swagger

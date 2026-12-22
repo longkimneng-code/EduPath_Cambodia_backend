@@ -8,6 +8,7 @@ import aiRoute from './Route/aiRoutes.js';
 import scholarshipRoute from './Route/scholarshipRoutes.js';
 import eventRoute from './Route/eventRoutes.js';
 import majorRoute from './Route/majorRoutes.js';
+import newsletterRoute from './Route/newsletterRoutes.js';
 import savedUniversityRoute from './Route/savedUniversityRoutes.js';
 import savedScholarshipRoute from './Route/savedScholarshipRoutes.js';
 import savedEventRoute from './Route/savedEventRoutes.js';
@@ -56,6 +57,7 @@ export function createApp({ discoveryService, logger = console } = {}) {
   app.use('/api/scholarships', scholarshipRoute);
   app.use('/api/events', eventRoute);
   app.use('/api/majors', majorRoute);
+  app.use('/api/newsletter', newsletterRoute);
   app.use('/api/saved-universities', savedUniversityRoute);
   app.use('/api/saved-scholarships', savedScholarshipRoute);
   app.use('/api/saved-events', savedEventRoute);
