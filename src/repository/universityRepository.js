@@ -20,9 +20,30 @@ async function assertUniversityDeleteSupport(sequelize, transaction) {
         transaction,
     });
     if (/tidb/i.test(`${server?.version} ${server?.versionComment}`)) {
-        throw ApiError.serviceUnavailable("University deletion is unavailable on TiDB because safe deletion cannot be verified.");
+        const version = server.version.match(/TiDB-v(\d+)\.(\d+)\./i);
+        if (!version || Number(version[1]) < 8 || (Number(version[1]) === 8 && Number(version[2]) < 5)) {
+            throw unsafeDeletion();
+        }
+        // TiDB uses foreign-key enforcement and a locked parent instead of InnoDB gap locks.
+        const options = {type: QueryTypes.SELECT, transaction};
+        const [session] = await sequelize.query(
+            "SELECT @@SESSION.foreign_key_checks AS checksEnabled, @@SESSION.tidb_txn_mode AS txnMode", options
+        );
+        if (Number(session?.checksEnabled) !== 1 || session?.txnMode !== "pessimistic") throw unsafeDeletion();
+        const keys = await sequelize.query(`
+            SELECT TABLE_SCHEMA = DATABASE() AS localSchema, TABLE_NAME AS tableName,
+                   COLUMN_NAME AS columnName, REFERENCED_COLUMN_NAME AS parentColumn
+            FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+            WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = :parentTable
+        `, {...options, replacements: {parentTable: University.getTableName()}});
+        if (keys.length !== universityLinks.length || !universityLinks.every(([model, field]) =>
+            keys.some(key => Number(key.localSchema) === 1 && key.tableName === model.getTableName() &&
+                key.columnName === model.rawAttributes[field].field && key.parentColumn === "id")
+        )) throw unsafeDeletion();
+        return "tidb";
     }
     if (!/^8\./.test(server?.version ?? "")) throw unsafeDeletion();
+    return "mysql";
 }
 
 const cardAttributes = [
@@ -131,13 +152,12 @@ export const universityRepository = {
         if (sequelize.getDialect() !== "mysql") throw unsafeDeletion();
 
         return sequelize.transaction({isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ}, async (transaction) => {
-            await assertUniversityDeleteSupport(sequelize, transaction);
+            const engine = await assertUniversityDeleteSupport(sequelize, transaction);
             const lockOptions = {transaction, lock: transaction.LOCK.UPDATE};
             const university = await University.findByPk(id, {...lockOptions, attributes: ["id"]});
             if (!university) return null;
 
-            // InnoDB locking reads protect the matching child ranges, including empty ranges,
-            // until commit. Keep every checked table open in the transaction while checking its engine.
+            // Check current references while holding the parent row lock until commit.
             for (const [model, field] of universityLinks) {
                 const linked = await model.findOne({
                     ...lockOptions,
@@ -146,6 +166,11 @@ export const universityRepository = {
                     raw: true,
                 });
                 if (linked) return {linked: true};
+            }
+
+            if (engine === "tidb") {
+                await University.destroy({where: {id}, transaction});
+                return {linked: false};
             }
 
             const parentTable = University.getTableName();

@@ -28,7 +28,8 @@ if (mock.module) {
   ({ createDiscoveryRoutes } = await import('../src/Route/discoveryRoutes.js'));
 }
 
-function setup({ linkedTable, missing, server, engines, inboundKeys = keys, queryFailure, deleteFailure } = {}) {
+function setup({ linkedTable, missing, server, engines, inboundKeys = keys, queryFailure, deleteFailure,
+  session = { checksEnabled: 1, txnMode: 'pessimistic' } } = {}) {
   const steps = [];
   University.sequelize = {
     getDialect: () => 'mysql',
@@ -41,6 +42,16 @@ function setup({ linkedTable, missing, server, engines, inboundKeys = keys, quer
       if (sql.includes('VERSION()')) {
         steps.push('version');
         return [server || { version: '8.0.42', versionComment: 'MySQL Community Server' }];
+      }
+      if (sql.includes('@@SESSION.foreign_key_checks')) {
+        steps.push('session');
+        return [session];
+      }
+      if (sql.includes('KEY_COLUMN_USAGE')) {
+        steps.push('tidb-keys');
+        assert.equal(options.replacements.parentTable, 'universities');
+        if (queryFailure) throw queryFailure;
+        return inboundKeys;
       }
       assert.equal(options.transaction, transaction);
       if (sql.includes('INFORMATION_SCHEMA.TABLES')) {
@@ -96,11 +107,38 @@ test('locks and verifies all linked tables before the mocked DELETE', async () =
   assert.deepEqual(steps, ['begin', 'version', 'parent', ...Object.values(links), 'engines', 'keys', 'delete']);
 });
 
-test('refuses TiDB capability and deletion before reading or writing records', async () => {
-  const { service, steps } = setup({ server: { version: '8.0.11-TiDB-v8.5.6' } });
-  await assert.rejects(service.deleteCapability(), { statusCode: 503, message: /TiDB/ });
-  await assert.rejects(service.remove('42'), { statusCode: 503, message: /TiDB/ });
-  assert.deepEqual(steps, ['version', 'begin', 'version']);
+const tidb = { version: '8.0.11-TiDB-v8.5.3-serverless' };
+test('TiDB verifies keys and checks all links before deleting an unlinked university', async () => {
+  const { service, steps } = setup({ server: tidb });
+  assert.deepEqual(await service.deleteCapability(), { guardedUniversityDeletion: 1 });
+  assert.deepEqual(await service.remove('42'), { message: 'University removed.' });
+  assert.deepEqual(steps, ['version', 'session', 'tidb-keys', 'begin', 'version', 'session', 'tidb-keys',
+    'parent', ...Object.values(links), 'delete']);
+});
+
+test('TiDB never deletes a university with linked records', async () => {
+  for (const linkedTable of Object.values(links)) {
+    const { service, steps } = setup({ server: tidb, linkedTable });
+    await assert.rejects(service.remove('42'), { statusCode: 409 });
+    assert.equal(steps.at(-1), linkedTable);
+  }
+});
+
+test('TiDB refuses deletion if checks, locking, or reference metadata are unavailable', async () => {
+  for (const config of [
+    { server: { version: '8.0.11-TiDB-v8.4.0' } },
+    { session: { checksEnabled: 0, txnMode: 'pessimistic' } },
+    { session: { checksEnabled: 1, txnMode: 'optimistic' } },
+    { inboundKeys: keys.slice(1) },
+    { inboundKeys: [...keys, { ...keys[0], tableName: 'unexpected' }] },
+    { inboundKeys: [{ ...keys[0], localSchema: 0 }, ...keys.slice(1)] },
+    { queryFailure: new Error('metadata denied') },
+  ]) {
+    const { service, steps } = setup({ server: tidb, ...config });
+    await assert.rejects(service.deleteCapability(), { statusCode: 503 });
+    await assert.rejects(service.remove('42'), { statusCode: 503 });
+    assert.ok(!steps.includes('delete'));
+  }
 });
 
 test('fails closed on mismatched engine, missing or unexpected keys, and unavailable metadata', async () => {
