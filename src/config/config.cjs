@@ -22,7 +22,8 @@ module.exports = {
       ? {
         ssl: {
           require: true,
-          rejectUnauthorized: false,
+          rejectUnauthorized: true,
+          verifyIdentity: true,
         },
       }
       : {},

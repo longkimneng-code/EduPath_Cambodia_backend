@@ -43,10 +43,11 @@ export function createApp({ discoveryService, logger = console } = {}) {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'X-AI-Guest'],
     exposedHeaders: ['Set-Cookie']
   }));
 
+  app.use('/api/ai/guest/import', express.json({ limit: '1mb' }));
   app.use(express.json());
   app.use(cookieParser());
   app.use(express.urlencoded({ extended: true }));

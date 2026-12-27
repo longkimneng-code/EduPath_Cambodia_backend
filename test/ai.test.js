@@ -1,14 +1,22 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import jwt from 'jsonwebtoken';
 import { createApp as createBackendApp } from '../src/app.js';
 import { createApp as createAiServiceApp } from '../Ai_Service/src/app.js';
 
 let backendServer;
 let aiServer;
 let base;
+let authenticatedJson;
 
 before(async () => {
+  const fixtureKey = 'isolated-ai-route-test-fixture';
+  process.env.ACCESS_TOKEN_SECRET = fixtureKey;
+  authenticatedJson = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${jwt.sign({ id: 1, role: 'student' }, fixtureKey)}`,
+  };
   // Start the Ai_Service microservice on an ephemeral port
   const aiApp = createAiServiceApp();
   aiServer = aiApp.listen(0, '127.0.0.1');
@@ -59,7 +67,7 @@ test('POST /api/ai/chat rejects empty or invalid message with 400', async () => 
 test('POST /api/ai/recommend-major rejects empty body with 400', async () => {
   const res = await fetch(`${base}/recommend-major`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedJson,
     body: JSON.stringify({}),
   });
   assert.equal(res.status, 400);
@@ -68,7 +76,7 @@ test('POST /api/ai/recommend-major rejects empty body with 400', async () => {
 test('POST /api/ai/generate rejects missing prompt with 400', async () => {
   const res = await fetch(`${base}/generate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedJson,
     body: JSON.stringify({}),
   });
   assert.equal(res.status, 400);
@@ -82,7 +90,7 @@ test('POST /api/ai/chat generates educational guidance response via Ai_Service',
 
   const res = await fetch(`${base}/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedJson,
     body: JSON.stringify({
       message: 'Briefly tell me what RUPP and CADT specialize in in 2 sentences.',
       history: [],
@@ -108,7 +116,7 @@ test('POST /api/ai/chat responds in Khmer when question is in Khmer', async (t) 
 
   const res = await fetch(`${base}/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedJson,
     body: JSON.stringify({
       message: 'តើខ្ញុំគួររៀបចំខ្លួនយ៉ាងណាដើម្បីប្រឡងបាក់ឌុប?',
     }),
@@ -129,7 +137,7 @@ test('POST /api/ai/recommend-major returns structured major recommendations', as
 
   const res = await fetch(`${base}/recommend-major`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedJson,
     body: JSON.stringify({
       interests: 'Programming, artificial intelligence, robotics',
       strengths: 'Mathematics, logical thinking',
@@ -174,7 +182,7 @@ test('POST /api/ai/major-assessment/analyze produces diagnostic major recommenda
 
   const res = await fetch(`${base}/major-assessment/analyze`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authenticatedJson,
     body: JSON.stringify({
       answers: [
         {

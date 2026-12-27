@@ -5,6 +5,7 @@ import {
   MAJOR_ASSESSMENT_SYSTEM,
   buildChatContents,
   buildMajorAssessmentAnalysisPrompt,
+  groundAssessmentGradeAdvice,
   detectLanguage,
 } from '../../prompts/geminiPrompt.js';
 
@@ -168,7 +169,9 @@ export class GeminiService {
     }
 
     return {
-      analysis: parsedAnalysis,
+      analysis: Array.isArray(parsedAnalysis?.topRecommendedMajors)
+        ? groundAssessmentGradeAdvice(parsedAnalysis, answers, language)
+        : parsedAnalysis,
       modelUsed: result.model,
       durationMs,
       inputTokenCount: result.usageMetadata?.promptTokenCount ?? null,

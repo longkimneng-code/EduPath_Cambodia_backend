@@ -1,4 +1,7 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
+import { verifyToken } from '../middleware/authMiddleware.js';
+import { guestStatus, importGuestChat, listImportedChats } from '../controller/aiGuestController.js';
 import {
   chat,
   generate,
@@ -9,6 +12,15 @@ import {
 } from '../controller/aiController.js';
 
 const router = express.Router();
+const optionalAuth = (req, res, next) => req.get('Authorization') ? verifyToken(req, res, next) : next();
+const guestRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 30, skip: req => Boolean(req.user),
+  message: { message: 'Too many guest AI requests. Try again later or sign in.' },
+});
+
+router.get('/guest/status', optionalAuth, guestStatus);
+router.post('/guest/import', verifyToken, importGuestChat);
+router.get('/guest/imports', verifyToken, listImportedChats);
 
 /**
  * @swagger
@@ -92,7 +104,7 @@ router.get('/major-assessment/questions', getMajorAssessmentQuestions);
  *       400:
  *         description: Validation error
  */
-router.post('/major-assessment/analyze', analyzeMajorAssessment);
+router.post('/major-assessment/analyze', optionalAuth, guestRateLimit, analyzeMajorAssessment);
 
 /**
  * @swagger
@@ -141,7 +153,7 @@ router.post('/major-assessment/analyze', analyzeMajorAssessment);
  *       400:
  *         description: Validation error
  */
-router.post('/chat', chat);
+router.post('/chat', optionalAuth, guestRateLimit, chat);
 
 /**
  * @swagger
@@ -174,7 +186,7 @@ router.post('/chat', chat);
  *       400:
  *         description: Validation error
  */
-router.post('/recommend-major', recommendMajor);
+router.post('/recommend-major', verifyToken, recommendMajor);
 
 /**
  * @swagger
@@ -205,6 +217,6 @@ router.post('/recommend-major', recommendMajor);
  *       400:
  *         description: Validation error
  */
-router.post('/generate', generate);
+router.post('/generate', verifyToken, generate);
 
 export default router;

@@ -5,7 +5,7 @@ function getBaseUrl() {
 }
 
 const INTERNAL_SERVICE_KEY = process.env.INTERNAL_SERVICE_KEY || 'edupath-internal-secret-key';
-const TIMEOUT_MS = Number(process.env.AI_SERVICE_TIMEOUT_MS) || 30000;
+export const TIMEOUT_MS = Number(process.env.AI_SERVICE_TIMEOUT_MS) || 30000;
 
 /**
  * Dispatch HTTP requests to the dedicated Ai_Service microservice
